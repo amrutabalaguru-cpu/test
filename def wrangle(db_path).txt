@@ -1,0 +1,48 @@
+def wrangle(db_path):
+    # Connect to database
+    conn = sqlite3.connect(db_path)
+
+    # Construct query
+    query = """
+        SELECT distinct(i.building_id) AS b_id,
+           s.*,
+           d.damage_grade
+        FROM id_map AS i
+        JOIN building_structure AS s ON i.building_id = s.building_id
+        JOIN building_damage AS d ON i.building_id = d.building_id
+        WHERE district_id = 1
+    """
+
+    # Read query results into DataFrame
+    df = pd.read_sql(query, conn, index_col="b_id")
+
+    # Create binary target column
+    df["damage_grade"] = df["damage_grade"].str[-1]
+    df["damage_grade"] = pd.to_numeric(df["damage_grade"], errors="coerce")
+    df["severe_damage"] = (df["damage_grade"] > 3).astype(int)
+
+    # Identify leaky columns
+    drop_cols = [col for col in df.columns if "post_eq" in col]
+
+    # Add high-cardinality / redundant column
+    drop_cols.append("building_id")
+
+    # Drop old target
+    drop_cols.append("damage_grade")
+
+    # Drop multicollinearity column
+    drop_cols.append("count_floors_pre_eq")
+
+    # Drop columns
+    df.drop(columns=drop_cols, inplace=True)
+
+    return df
+
+
+%load_ext sql
+%sql sqlite:////app/nepal.sqlite
+
+
+
+df = wrangle("/app/nepal.sqlite")
+df.head()
