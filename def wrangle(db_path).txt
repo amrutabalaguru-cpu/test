@@ -1,4 +1,4 @@
-def wrangle(db_path):
+def wrangle(db_path):i
     # Connect to database
     conn = sqlite3.connect(db_path)
 
